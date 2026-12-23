@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -270,7 +273,8 @@ fun TopBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .windowInsetsPadding(WindowInsets.displayCutout)
+            .height(56.dp)
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onVerticalDrag = { change, dragAmount ->
@@ -285,12 +289,20 @@ fun TopBar(
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 5.dp)
-                .width(34.dp)
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(Color(0x66A0A0A0))
-        )
+                .padding(top = 3.dp)
+                .width(66.dp)
+                .height(24.dp)
+                .clickable(onClick = onShadeClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(38.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color(0x99C8C8C8))
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -704,6 +716,7 @@ fun SearchOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xEE000000))
+            .windowInsetsPadding(WindowInsets.displayCutout)
     ) {
         Column(
             modifier = Modifier

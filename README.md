@@ -12,7 +12,7 @@ The UI is strictly black, white, and gray. The home screen is transparent so you
 - **Swipe-up search** — swipe up anywhere on the home screen to open search (except on the alphabet bar). Smooth slides/fade animation, auto-focus, and keyboard ready. Finds apps, contacts, and web results.
 - **Monochrome app icons** — colored icons are converted to high-contrast black/white/gray at load time.
 - **Music widget** — sits beside the clock widget: small album art on the top left, song title to its right with a smaller artist line underneath, and previous / play-pause / next controls along the bottom. Long titles and artist names slowly auto-scroll horizontally.
-- **Custom notification shade + quick settings** — pull down from the top bar or tap the bell to open the launcher's own notification shade; pin and reorder quick tiles. Tiles toggle directly instead of opening Settings, showing a short hint when Android blocks a restricted toggle.
+- **Custom notification shade + quick settings** — the launcher hides the normal status bar and puts a custom pull handle in its place at the top. Pull down from the handle/top bar or tap the bell to open the launcher's own notification shade; pin and reorder quick tiles. Tiles toggle directly instead of opening Settings, showing a short hint when Android blocks a restricted toggle.
 - **Customization** — home screen widgets, compact app list, pinned quick apps, grayscale accent shades, and more in Settings.
 - **First-run onboarding** — guided setup for launcher role, permissions, and notification access.
 
@@ -83,7 +83,7 @@ Also grant **Do Not Disturb access** and **Modify system settings** in Settings 
 
 ### Notification shade note
 
-Samsung's system-wide One UI notification shade and status-bar pull-down gesture are controlled by SystemUI and cannot be replaced globally by a normal third-party APK. Inside Minimalist Launcher, the custom shade replaces the system shade: pull down from the top bar or tap the bell to view notifications, dismiss/clear them, and use quick tiles. Replacing the system-wide shade everywhere would require a privileged/system app or custom ROM.
+Samsung's system-wide One UI notification shade and status-bar pull-down gesture are controlled by SystemUI and cannot be disabled or replaced globally by a normal third-party APK. Inside Minimalist Launcher, the status bar is hidden while the launcher is in front and the custom top handle/top-bar pull and bell replace it: pull down from the custom handle/top bar or tap the bell to view notifications, dismiss/clear them, and use quick tiles. Because Android reserves the extreme top-edge system gesture, a swipe starting at the very edge of the display may still briefly reveal the system status bar (or open One UI's shade on some OEM builds). Replacing the system-wide shade everywhere requires a privileged/system app or custom ROM.
 
 ## Project structure
 

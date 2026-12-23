@@ -11,6 +11,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.minimalist.launcher.ui.theme.Theme
@@ -49,6 +52,29 @@ class MainActivity : ComponentActivity() {
         }
 
         checkOverlayPermission()
+        hideSystemStatusBar()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideSystemStatusBar()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemStatusBar()
+    }
+
+    private fun hideSystemStatusBar() {
+        runCatching {
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            // The launcher's own pull handle replaces the status bar. Transient
+            // system bars may briefly appear after an edge swipe on some OEMs;
+            // Android does not allow a normal app to disable that system gesture.
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

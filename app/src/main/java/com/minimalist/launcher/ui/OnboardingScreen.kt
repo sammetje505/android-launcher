@@ -18,11 +18,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -86,6 +89,7 @@ fun OnboardingScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.displayCutout)
     ) {
         if (step == 0) {
             WelcomeStep(
@@ -175,7 +179,7 @@ private fun WelcomeStep(onNext: () -> Unit) {
         ) {
             FeatureLine("Monochrome app icons with transparent background")
             FeatureLine("Clock & music widgets on the home screen")
-            FeatureLine("Swipe down for notifications & quick settings")
+            FeatureLine("Custom top pull for notifications & quick settings")
             FeatureLine("Swipe up anywhere to search")
         }
         Button(
@@ -306,7 +310,7 @@ private fun SetupStep(
             }
             item(key = "tip") {
                 Text(
-                    text = "Tip: pull down from the top bar or tap the bell for the custom notification shade and quick tiles. Swipe up anywhere on the home screen to search.",
+                    text = "Tip: the status bar is hidden inside the launcher. Pull down from the custom top handle or tap the bell for the custom notification shade and quick tiles. Swipe up anywhere on the home screen to search.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,

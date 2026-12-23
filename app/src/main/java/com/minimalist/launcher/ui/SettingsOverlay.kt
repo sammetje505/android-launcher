@@ -18,10 +18,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -84,6 +87,7 @@ fun SettingsOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.displayCutout)
     ) {
         Row(
             modifier = Modifier
@@ -234,7 +238,7 @@ fun SettingsOverlay(
             item(key = "shade_header") { SettingsSection("Notification shade & quick tiles") }
             item(key = "shade_hint") {
                 Text(
-                    text = "Pull down from the top bar or tap the bell to open the custom notification shade. Use the edit icon inside the shade to pin and reorder quick tiles. Tiles toggle directly where Android allows and show a hint instead of opening Settings when blocked. Samsung's system-wide One UI shade can only be replaced by a privileged/system app, so this custom shade handles notifications inside the launcher.",
+                    text = "The system status bar is hidden inside the launcher. Pull down from the custom top handle (or anywhere on the top bar) or tap the bell to open the custom notification shade. Use the edit icon inside the shade to pin and reorder quick tiles. Tiles toggle directly where Android allows and show a hint instead of opening Settings when blocked. Samsung's system-wide One UI shade can only be replaced by a privileged/system app; an extreme top-edge swipe may still reveal system bars on some devices.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
