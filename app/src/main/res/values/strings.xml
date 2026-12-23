@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Minimalist Launcher</string>
+    <string name="notification_listener_name">Minimalist Notification Listener</string>
+    <string name="search_hint">Search apps, contacts, web…</string>
+    <string name="no_apps_found">No apps found</string>
+    <string name="enable_notification_access">Enable notification access to see previews</string>
+    <string name="open_notification_settings">Open Settings</string>
+    <string name="media_playing">Playing</string>
+    <string name="media_paused">Paused</string>
+    <string name="quick_settings">Quick Settings</string>
+    <string name="app_drawer">App Drawer</string>
+    <string name="widgets">Widgets</string>
+    <string name="wallpapers">Wallpapers</string>
+    <string name="settings">Settings</string>
+</resources>
