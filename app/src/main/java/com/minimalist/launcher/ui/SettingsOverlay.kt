@@ -10,6 +10,11 @@ import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -410,19 +416,32 @@ private fun AccentPicker(
         ) {
             AccentPalette.forEach { (colorValue, _) ->
                 val isSelected = selected == colorValue
+                val borderWidth by animateDpAsState(
+                    targetValue = if (isSelected) 2.dp else 0.dp,
+                    animationSpec = tween(180),
+                    label = "accentBorder"
+                )
+                val selectionScale by animateFloatAsState(
+                    targetValue = if (isSelected) 1.12f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "accentScale"
+                )
                 Box(
                     modifier = Modifier
                         .size(32.dp)
+                        .graphicsLayer {
+                            scaleX = selectionScale
+                            scaleY = selectionScale
+                        }
                         .clip(CircleShape)
                         .background(Color(colorValue))
-                        .then(
-                            if (isSelected) {
-                                Modifier.border(
-                                    width = 2.dp,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    shape = CircleShape
-                                )
-                            } else Modifier
+                        .border(
+                            width = borderWidth,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            shape = CircleShape
                         )
                         .clickable { onSelect(colorValue) }
                 )

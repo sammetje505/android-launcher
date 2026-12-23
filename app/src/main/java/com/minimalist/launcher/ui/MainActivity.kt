@@ -8,6 +8,8 @@ import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
@@ -40,13 +42,19 @@ class MainActivity : ComponentActivity() {
                 darkTheme = settings.darkTheme,
                 accentColor = Color(settings.accentColor)
             ) {
-                if (settings.onboardingCompleted) {
-                    MainScreen(viewModel = viewModel)
-                } else {
-                    OnboardingScreen(
-                        viewModel = viewModel,
-                        onComplete = { viewModel.settingsRepository.completeOnboarding() }
-                    )
+                Crossfade(
+                    targetState = settings.onboardingCompleted,
+                    animationSpec = tween(320),
+                    label = "rootScreen"
+                ) { onboardingCompleted ->
+                    if (onboardingCompleted) {
+                        MainScreen(viewModel = viewModel)
+                    } else {
+                        OnboardingScreen(
+                            viewModel = viewModel,
+                            onComplete = { viewModel.settingsRepository.completeOnboarding() }
+                        )
+                    }
                 }
             }
         }

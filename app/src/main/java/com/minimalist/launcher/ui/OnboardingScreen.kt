@@ -11,6 +11,9 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,43 +94,49 @@ fun OnboardingScreen(
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.displayCutout)
     ) {
-        if (step == 0) {
-            WelcomeStep(
-                onNext = { step = 1 }
-            )
-        } else {
-            val defaultLauncher = remember(refresh) { isDefaultLauncher(context) }
-            val notificationAccess = remember(refresh) { isNotificationAccessGranted(context) }
-            val contactsGranted = remember(refresh) { hasContactsPermission(context) }
-            val writeSettings = remember(refresh) { Settings.System.canWrite(context) }
+        Crossfade(
+            targetState = step,
+            animationSpec = tween(280),
+            label = "onboardingStep"
+        ) { currentStep ->
+            if (currentStep == 0) {
+                WelcomeStep(
+                    onNext = { step = 1 }
+                )
+            } else {
+                val defaultLauncher = remember(refresh) { isDefaultLauncher(context) }
+                val notificationAccess = remember(refresh) { isNotificationAccessGranted(context) }
+                val contactsGranted = remember(refresh) { hasContactsPermission(context) }
+                val writeSettings = remember(refresh) { Settings.System.canWrite(context) }
 
-            SetupStep(
-                defaultLauncher = defaultLauncher,
-                notificationAccess = notificationAccess,
-                contactsGranted = contactsGranted,
-                writeSettings = writeSettings,
-                onSetDefault = { requestDefaultLauncher(context, launcher) },
-                onEnableNotifications = {
-                    runCatching {
-                        launcher.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    }
-                },
-                onEnableContacts = {
-                    contactsLauncher.launch(Manifest.permission.READ_CONTACTS)
-                },
-                onEnableWriteSettings = {
-                    runCatching {
-                        launcher.launch(
-                            Intent(
-                                Settings.ACTION_MANAGE_WRITE_SETTINGS,
-                                Uri.parse("package:${context.packageName}")
+                SetupStep(
+                    defaultLauncher = defaultLauncher,
+                    notificationAccess = notificationAccess,
+                    contactsGranted = contactsGranted,
+                    writeSettings = writeSettings,
+                    onSetDefault = { requestDefaultLauncher(context, launcher) },
+                    onEnableNotifications = {
+                        runCatching {
+                            launcher.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        }
+                    },
+                    onEnableContacts = {
+                        contactsLauncher.launch(Manifest.permission.READ_CONTACTS)
+                    },
+                    onEnableWriteSettings = {
+                        runCatching {
+                            launcher.launch(
+                                Intent(
+                                    Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                                    Uri.parse("package:${context.packageName}")
+                                )
                             )
-                        )
-                    }
-                },
-                onBack = { step = 0 },
-                onComplete = onComplete
-            )
+                        }
+                    },
+                    onBack = { step = 0 },
+                    onComplete = onComplete
+                )
+            }
         }
     }
 }
@@ -347,6 +356,18 @@ private fun SetupRow(
     buttonLabel: String,
     onClick: () -> Unit
 ) {
+    val statusBackground by animateColorAsState(
+        targetValue = if (done) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+        animationSpec = tween(220),
+        label = "setupStatusBackground"
+    )
+    val statusForeground by animateColorAsState(
+        targetValue = if (done) MaterialTheme.colorScheme.onPrimary
+        else MaterialTheme.colorScheme.onBackground,
+        animationSpec = tween(220),
+        label = "setupStatusForeground"
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -360,16 +381,12 @@ private fun SetupRow(
             modifier = Modifier
                 .size(32.dp)
                 .clip(CircleShape)
-                .background(
-                    if (done) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                ),
+                .background(statusBackground),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = if (done) "✓" else "•",
-                color = if (done) MaterialTheme.colorScheme.onPrimary
-                else MaterialTheme.colorScheme.onBackground,
+                color = statusForeground,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -388,21 +405,27 @@ private fun SetupRow(
                 lineHeight = 15.sp
             )
         }
-        if (done) {
-            Text(
-                text = "Done",
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        } else {
-            TextButton(onClick = onClick) {
+        Crossfade(
+            targetState = done,
+            animationSpec = tween(180),
+            label = "setupRowAction"
+        ) { isDone ->
+            if (isDone) {
                 Text(
-                    text = buttonLabel,
+                    text = "Done",
                     color = MaterialTheme.colorScheme.primary,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
+            } else {
+                TextButton(onClick = onClick) {
+                    Text(
+                        text = buttonLabel,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
     }

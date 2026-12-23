@@ -9,10 +9,10 @@ The UI is strictly black, white, and gray. The home screen is transparent so you
 - **Wallpaper-first home screen** — transparent background with subtle text shadows so the list stays readable on any wallpaper.
 - **Vertical alphabetical app list** — inline app rows with optional notification previews.
 - **Alphabet slider** — vertical A–Z bar on the right edge; touch and drag up/down to scrub straight to any letter.
-- **Swipe-up search** — swipe up anywhere on the home screen to open search (except on the alphabet bar). Smooth slides/fade animation, auto-focus, and keyboard ready. Finds apps, contacts, and web results.
+- **Swipe-up search** — swipe up anywhere on the home screen to open search (except on the alphabet bar). Spring/slide/fade opening, smooth result crossfades, press feedback, auto-focus, and keyboard ready. Finds apps, contacts, and web results.
 - **Monochrome app icons** — colored icons are converted to high-contrast black/white/gray at load time.
 - **Music widget** — sits beside the clock widget: small album art on the top left, song title to its right with a smaller artist line underneath, and previous / play-pause / next controls along the bottom. Long titles and artist names slowly auto-scroll horizontally.
-- **Custom notification shade + quick settings** — the launcher hides the normal status bar and puts a custom pull handle in its place at the top. Pull down from the handle/top bar or tap the bell to open the launcher's own notification shade; pin and reorder quick tiles. Tiles toggle directly instead of opening Settings, showing a short hint when Android blocks a restricted toggle.
+- **Custom notification shade + quick settings** — the launcher hides the normal status bar and puts a custom pull handle in its place at the top. Pull down from the handle/top bar or tap the bell to open the launcher's own notification shade with a spring slide, parallax home transition, and interactive drag-to-dismiss; pin and reorder quick tiles with animated toggles. Tiles toggle directly instead of opening Settings, showing a short hint when Android blocks a restricted toggle.
 - **Customization** — home screen widgets, compact app list, pinned quick apps, grayscale accent shades, and more in Settings.
 - **First-run onboarding** — guided setup for launcher role, permissions, and notification access.
 

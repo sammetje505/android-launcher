@@ -1,5 +1,8 @@
 package com.minimalist.launcher.ui.components
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.basicMarquee
@@ -15,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,7 +46,11 @@ fun MusicWidget(
     val title = state?.title?.takeIf { it.isNotBlank() } ?: "Not playing"
     val artist = state?.artist?.takeIf { it.isNotBlank() } ?: if (hasState) "Unknown artist" else "Open a music app"
     val isPlaying = state?.isPlaying == true
-    val buttonTint = if (hasState) Color(0xFFF0F0F0) else Color(0xFF6E6E6E)
+    val buttonTint by animateColorAsState(
+        targetValue = if (hasState) Color(0xFFF0F0F0) else Color(0xFF6E6E6E),
+        animationSpec = tween(220),
+        label = "musicButtonTint"
+    )
 
     Column(
         modifier = modifier.padding(horizontal = 4.dp, vertical = 2.dp),
@@ -60,22 +68,28 @@ fun MusicWidget(
                     .clip(RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                if (artwork != null) {
-                    Image(
-                        bitmap = artwork,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                    )
-                } else {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_music_placeholder),
-                        contentDescription = null,
-                        tint = Color(0xFFBDBDBD),
-                        modifier = Modifier.size(24.dp)
-                    )
+                Crossfade(
+                    targetState = artwork,
+                    animationSpec = tween(260),
+                    label = "musicArtwork"
+                ) { art ->
+                    if (art != null) {
+                        Image(
+                            bitmap = art,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_music_placeholder),
+                            contentDescription = null,
+                            tint = Color(0xFFBDBDBD),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 }
             }
 
@@ -121,14 +135,20 @@ fun MusicWidget(
                 enabled = hasState,
                 modifier = Modifier.size(36.dp)
             ) {
-                Icon(
-                    painter = painterResource(
-                        if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
-                    ),
-                    contentDescription = if (isPlaying) "Pause" else "Play",
-                    tint = buttonTint,
-                    modifier = Modifier.size(25.dp)
-                )
+                Crossfade(
+                    targetState = isPlaying,
+                    animationSpec = tween(140),
+                    label = "playPauseIcon"
+                ) { playing ->
+                    Icon(
+                        painter = painterResource(
+                            if (playing) R.drawable.ic_pause else R.drawable.ic_play
+                        ),
+                        contentDescription = if (playing) "Pause" else "Play",
+                        tint = buttonTint,
+                        modifier = Modifier.size(25.dp)
+                    )
+                }
             }
             IconButton(
                 onClick = onNext,

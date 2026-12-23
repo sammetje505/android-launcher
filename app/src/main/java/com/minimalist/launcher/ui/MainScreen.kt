@@ -6,14 +6,25 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -142,15 +153,34 @@ fun MainScreen(
         derivedStateOf { shadeOpen || shadeProgress.value > 0f }
     }
 
+    val shadeSpring = spring<Float>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    )
+
+    fun animateShadeTo(target: Float) {
+        scope.launch { shadeProgress.animateTo(target, shadeSpring) }
+    }
+
     fun openShade() {
         if (shadeOpen) return
         shadeOpen = true
-        scope.launch { shadeProgress.animateTo(1f, tween(220)) }
+        animateShadeTo(1f)
     }
 
     fun closeShade() {
         shadeOpen = false
-        scope.launch { shadeProgress.animateTo(0f, tween(180)) }
+        animateShadeTo(0f)
+    }
+
+    fun settleShadeAfterDrag() {
+        if (shadeProgress.value < 0.85f) {
+            shadeOpen = false
+            animateShadeTo(0f)
+        } else {
+            shadeOpen = true
+            animateShadeTo(1f)
+        }
     }
 
     BackHandler(enabled = showSettings || shadeOpen || showSearch) {
@@ -168,7 +198,17 @@ fun MainScreen(
     Box(
         modifier = modifier.fillMaxSize()
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val progress = shadeProgress.value
+                    val scale = 1f - 0.06f * progress
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = 1f - 0.35f * progress
+                }
+        ) {
             TopBar(
                 onShadeClick = { openShade() },
                 onSettingsClick = { showSettings = true },
@@ -185,13 +225,11 @@ fun MainScreen(
                     if (shadeProgress.value > 0.22f) {
                         openShade()
                     } else {
-                        scope.launch { shadeProgress.animateTo(0f, tween(150)) }
+                        animateShadeTo(0f)
                     }
                 },
                 onShadeCancel = {
-                    if (!shadeOpen) {
-                        scope.launch { shadeProgress.animateTo(0f, tween(150)) }
-                    }
+                    if (!shadeOpen) animateShadeTo(0f)
                 }
             )
 
@@ -242,9 +280,21 @@ fun MainScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        translationY = -(1f - shadeProgress.value) * size.height
+                        val progress = shadeProgress.value
+                        translationY = -(1f - progress) * size.height
+                        alpha = 0.7f + 0.3f * progress
                     },
                 onClose = { closeShade() },
+                onShadeDrag = { dragAmount ->
+                    if (shadeOpen) {
+                        scope.launch {
+                            shadeProgress.snapTo(
+                                (shadeProgress.value + dragAmount / screenHeightPx).coerceIn(0f, 1f)
+                            )
+                        }
+                    }
+                },
+                onShadeRelease = { settleShadeAfterDrag() },
                 onOpenSettings = {
                     closeShade()
                     showSettings = true
@@ -252,7 +302,17 @@ fun MainScreen(
             )
         }
 
-        if (showSettings) {
+        AnimatedVisibility(
+            visible = showSettings,
+            enter = fadeIn(tween(220)) + slideInVertically(
+                initialOffsetY = { it / 12 },
+                animationSpec = tween(320, easing = FastOutSlowInEasing)
+            ),
+            exit = fadeOut(tween(160)) + slideOutVertically(
+                targetOffsetY = { it / 14 },
+                animationSpec = tween(220, easing = FastOutLinearInEasing)
+            )
+        ) {
             SettingsOverlay(
                 viewModel = viewModel,
                 apps = apps,
@@ -330,6 +390,7 @@ fun TopBar(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HomeContent(
     apps: List<AppInfo>,
@@ -437,7 +498,15 @@ private fun HomeContent(
                 letters.forEach { letter ->
                     val letterApps = grouped[letter].orEmpty()
                     item(key = "header_$letter") {
-                        LetterHeader(letter)
+                        LetterHeader(
+                            letter = letter,
+                            modifier = Modifier.animateItemPlacement(
+                                spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                            )
+                        )
                     }
                     items(
                         items = letterApps,
@@ -447,7 +516,13 @@ private fun HomeContent(
                             app = app,
                             notification = if (settings.showNotificationPreviews) notifications[app.packageName] else null,
                             compact = settings.compactAppList,
-                            onClick = { onAppClick(app) }
+                            onClick = { onAppClick(app) },
+                            modifier = Modifier.animateItemPlacement(
+                                spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                            )
                         )
                     }
                 }
@@ -459,7 +534,7 @@ private fun HomeContent(
             activeLetter = activeLetter,
             onLetterSelected = { letter ->
                 letterToIndex[letter]?.let { target ->
-                    scope.launch { listState.scrollToItem(target) }
+                    scope.launch { listState.animateScrollToItem(target) }
                 }
             },
             modifier = Modifier
@@ -518,15 +593,18 @@ private fun AlphabetBar(
                 val totalHeight = letterHeightPx * letters.size
                 val top = ((size.height - totalHeight) / 2f).coerceAtLeast(0f)
 
-                fun pick(y: Float) {
-                    val rel = (y - top) / letterHeightPx
-                    val idx = rel.toInt().coerceIn(0, letters.lastIndex)
-                    currentOnSelect(letters[idx])
-                }
-
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     down.consume()
+                    var lastPicked = -1
+                    fun pick(y: Float) {
+                        val rel = (y - top) / letterHeightPx
+                        val idx = rel.toInt().coerceIn(0, letters.lastIndex)
+                        if (idx != lastPicked) {
+                            lastPicked = idx
+                            currentOnSelect(letters[idx])
+                        }
+                    }
                     pick(down.position.y)
                     drag(down.id) { change ->
                         change.consume()
@@ -541,6 +619,19 @@ private fun AlphabetBar(
         ) {
             letters.forEach { letter ->
                 val isActive = letter == activeLetter
+                val letterColor by animateColorAsState(
+                    targetValue = if (isActive) Color.White else Color(0xFFB4B4B4),
+                    animationSpec = tween(160),
+                    label = "alphabetColor"
+                )
+                val letterScale by animateFloatAsState(
+                    targetValue = if (isActive) 1.2f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "alphabetScale"
+                )
                 Box(
                     modifier = Modifier
                         .width(30.dp)
@@ -549,11 +640,15 @@ private fun AlphabetBar(
                 ) {
                     Text(
                         text = letter.toString(),
-                        color = if (isActive) Color.White else Color(0xFFB4B4B4),
-                        fontSize = if (isActive) 12.sp else 10.sp,
+                        color = letterColor,
+                        fontSize = 10.sp,
                         fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                         style = HomeTextStyle,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = letterScale
+                            scaleY = letterScale
+                        }
                     )
                 }
             }
@@ -651,11 +746,29 @@ private fun QuickAppsRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         apps.forEach { app ->
+            val interactionSource = remember { MutableInteractionSource() }
+            val pressed by interactionSource.collectIsPressedAsState()
+            val pressScale by animateFloatAsState(
+                targetValue = if (pressed) 0.94f else 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                label = "quickAppPress"
+            )
             Column(
                 modifier = Modifier
                     .width(64.dp)
+                    .graphicsLayer {
+                        scaleX = pressScale
+                        scaleY = pressScale
+                    }
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable { onAppClick(app) }
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
+                        onClick = { onAppClick(app) }
+                    )
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -741,44 +854,55 @@ fun SearchOverlay(
                 thickness = 1.dp,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
-            if (query.isBlank()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 72.dp, start = 24.dp, end = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+            val bodyState = when {
+                query.isBlank() -> SearchBodyState("", emptyList())
+                results.isEmpty() -> SearchBodyState(query, emptyList())
+                else -> SearchBodyState(query, results)
+            }
+            Crossfade(
+                targetState = bodyState,
+                animationSpec = tween(180),
+                label = "searchBody"
+            ) { state ->
+                if (state.query.isBlank()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 72.dp, start = 24.dp, end = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Search apps, contacts or the web",
+                            color = Color(0xFFBDBDBD),
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "Swipe up anywhere on the home screen anytime",
+                            color = Color(0xFF7E7E7E),
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else if (state.results.isEmpty()) {
                     Text(
-                        text = "Search apps, contacts or the web",
-                        color = Color(0xFFBDBDBD),
-                        fontSize = 14.sp,
+                        text = "No results for \"${state.query}\"",
+                        color = Color(0xFF9E9E9E),
+                        fontSize = 13.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 72.dp, start = 24.dp, end = 24.dp),
                         textAlign = TextAlign.Center
                     )
-                    Text(
-                        text = "Swipe up anywhere on the home screen anytime",
-                        color = Color(0xFF7E7E7E),
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center
+                } else {
+                    SearchResultsSheet(
+                        results = state.results,
+                        onResultClick = onResultClick,
+                        onDismiss = onDismiss,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
-            } else if (results.isEmpty()) {
-                Text(
-                    text = "No results for \"$query\"",
-                    color = Color(0xFF9E9E9E),
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 72.dp, start = 24.dp, end = 24.dp),
-                    textAlign = TextAlign.Center
-                )
-            } else {
-                SearchResultsSheet(
-                    results = results,
-                    onResultClick = onResultClick,
-                    onDismiss = onDismiss,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
             }
         }
     }
@@ -805,6 +929,11 @@ private fun launchApp(context: Context, packageName: String, componentName: Stri
         // Ignore launch failures (app removed, etc.)
     }
 }
+
+private data class SearchBodyState(
+    val query: String,
+    val results: List<SearchResult>
+)
 
 private fun handleSearchResult(context: Context, result: SearchResult) {
     when (result.type) {

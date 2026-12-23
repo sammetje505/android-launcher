@@ -2,9 +2,31 @@ package com.minimalist.launcher.ui.shade
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -68,12 +91,15 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NotificationShade(
     viewModel: MainViewModel,
     modifier: Modifier = Modifier,
     onClose: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onShadeDrag: (Float) -> Unit = {},
+    onShadeRelease: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val controller = viewModel.quickSettings
@@ -111,91 +137,112 @@ fun NotificationShade(
     ) {
         ShadeHeader(
             editMode = editMode,
-            onClose = onClose,
             onToggleEdit = { editMode = !editMode },
-            onOpenSettings = onOpenSettings
+            onOpenSettings = onOpenSettings,
+            onDrag = onShadeDrag,
+            onRelease = onShadeRelease
         )
 
-        if (editMode) {
-            TileEditor(
-                controller = controller,
-                pinned = pinnedTiles,
-                state = systemState
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 32.dp)
-            ) {
-                item(key = "brightness") {
-                    BrightnessSlider(
-                        controller = controller,
-                        systemBrightness = systemState.brightness
-                    )
-                }
-                item(key = "tiles") {
-                    QuickTilesGrid(
-                        controller = controller,
-                        pinned = pinnedTiles,
-                        state = systemState
-                    )
-                }
-                if (!listenerEnabled) {
-                    item(key = "listener_prompt") {
-                        NotificationAccessCard(
-                            onEnable = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        AnimatedContent(
+            targetState = editMode,
+            modifier = Modifier.weight(1f),
+            transitionSpec = {
+                (fadeIn(tween(200)) + slideInVertically(
+                    animationSpec = tween(280, easing = FastOutSlowInEasing)
+                ) { it / 18 }) togetherWith
+                    (fadeOut(tween(140)) + slideOutVertically(
+                        animationSpec = tween(200, easing = FastOutSlowInEasing)
+                    ) { -it / 24 })
+            },
+            label = "shadeMode"
+        ) { editing ->
+            if (editing) {
+                TileEditor(
+                    controller = controller,
+                    pinned = pinnedTiles,
+                    state = systemState
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 32.dp)
+                ) {
+                    item(key = "brightness") {
+                        BrightnessSlider(
+                            controller = controller,
+                            systemBrightness = systemState.brightness
+                        )
+                    }
+                    item(key = "tiles") {
+                        QuickTilesGrid(
+                            controller = controller,
+                            pinned = pinnedTiles,
+                            state = systemState
+                        )
+                    }
+                    if (!listenerEnabled) {
+                        item(key = "listener_prompt") {
+                            NotificationAccessCard(
+                                onEnable = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    item(key = "notif_header") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Notifications",
+                                color = Color(0xFFEDEDED),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (notifications.isNotEmpty()) {
+                                TextButton(onClick = { viewModel.clearAllNotifications() }) {
+                                    Text(
+                                        text = "Clear all",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontSize = 13.sp
                                     )
                                 }
                             }
-                        )
-                    }
-                }
-                item(key = "notif_header") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Notifications",
-                            color = Color(0xFFEDEDED),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (notifications.isNotEmpty()) {
-                            TextButton(onClick = { viewModel.clearAllNotifications() }) {
-                                Text(
-                                    text = "Clear all",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontSize = 13.sp
-                                )
-                            }
                         }
                     }
-                }
-                if (notifications.isEmpty()) {
-                    item(key = "notif_empty") {
-                        EmptyNotifications()
-                    }
-                } else {
-                    items(
-                        items = notifications,
-                        key = { it.packageName }
-                    ) { preview ->
-                        NotificationCard(
-                            preview = preview,
-                            onClick = {
-                                viewModel.launchApp(preview.packageName, null)
-                                onClose()
-                            },
-                            onDismiss = { viewModel.dismissNotification(preview) }
-                        )
+                    if (notifications.isEmpty()) {
+                        item(key = "notif_empty") {
+                            EmptyNotifications()
+                        }
+                    } else {
+                        items(
+                            items = notifications,
+                            key = { it.packageName }
+                        ) { preview ->
+                            NotificationCard(
+                                preview = preview,
+                                onClick = {
+                                    viewModel.launchApp(preview.packageName, null)
+                                    onClose()
+                                },
+                                onDismiss = { viewModel.dismissNotification(preview) },
+                                modifier = Modifier.animateItemPlacement(
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -206,29 +253,37 @@ fun NotificationShade(
 @Composable
 private fun ShadeHeader(
     editMode: Boolean,
-    onClose: () -> Unit,
     onToggleEdit: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onDrag: (Float) -> Unit,
+    onRelease: () -> Unit
 ) {
-    val timeText = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
-    val dateText = remember {
-        SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date())
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            val wait = 30_000L - (now % 30_000L)
+            kotlinx.coroutines.delay(if (wait <= 0L) 1000L else wait)
+        }
+    }
+    val timeText = remember(now / 30_000L) {
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now))
+    }
+    val dateText = remember(now / 3_600_000L) {
+        SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date(now))
     }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .pointerInput(Unit) {
-                var total = 0f
                 detectVerticalDragGestures(
-                    onDragStart = { total = 0f },
                     onVerticalDrag = { change, dragAmount ->
                         change.consume()
-                        total += dragAmount
+                        onDrag(dragAmount)
                     },
-                    onDragEnd = {
-                        if (total < -60.dp.toPx()) onClose()
-                    }
+                    onDragEnd = { onRelease() },
+                    onDragCancel = { onRelease() }
                 )
             }
             .padding(top = 10.dp, bottom = 6.dp)
@@ -248,52 +303,69 @@ private fun ShadeHeader(
                 .padding(start = 20.dp, end = 8.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (editMode) {
-                Text(
-                    text = "Quick settings",
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(onClick = onToggleEdit) {
-                    Text(
-                        text = "Done",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            } else {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = timeText,
-                        color = Color.White,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Medium,
-                        lineHeight = 30.sp
-                    )
-                    Text(
-                        text = dateText,
-                        color = Color(0xFF9E9E9E),
-                        fontSize = 12.sp
-                    )
-                }
-                IconButton(onClick = onToggleEdit) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_qs_edit),
-                        contentDescription = "Edit quick settings",
-                        tint = Color(0xFFC8C8C8),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_settings),
-                        contentDescription = "Launcher settings",
-                        tint = Color(0xFFC8C8C8),
-                        modifier = Modifier.size(20.dp)
-                    )
+            Crossfade(
+                targetState = editMode,
+                animationSpec = tween(200),
+                label = "shadeHeader",
+                modifier = Modifier.weight(1f)
+            ) { editing ->
+                if (editing) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Quick settings",
+                            color = Color.White,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = onToggleEdit) {
+                            Text(
+                                text = "Done",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = timeText,
+                                color = Color.White,
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Medium,
+                                lineHeight = 30.sp
+                            )
+                            Text(
+                                text = dateText,
+                                color = Color(0xFF9E9E9E),
+                                fontSize = 12.sp
+                            )
+                        }
+                        IconButton(onClick = onToggleEdit) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_qs_edit),
+                                contentDescription = "Edit quick settings",
+                                tint = Color(0xFFC8C8C8),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_settings),
+                                contentDescription = "Launcher settings",
+                                tint = Color(0xFFC8C8C8),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -364,45 +436,51 @@ private fun QuickTilesGrid(
     pinned: List<QuickTileId>,
     state: QuickSettingsState
 ) {
-    if (pinned.isEmpty()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFF141414))
-                .clickable { }
-                .padding(16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "No quick tiles pinned — tap the edit icon to add some",
-                color = Color(0xFF9E9E9E),
-                fontSize = 12.sp
-            )
-        }
-    } else {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            pinned.chunked(4).forEach { rowTiles ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    rowTiles.forEach { tile ->
-                        QuickTile(
-                            tile = tile,
-                            active = state.isActive(tile),
-                            onClick = { controller.onTileClick(tile) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    repeat(4 - rowTiles.size) {
-                        Spacer(modifier = Modifier.weight(1f))
+    Crossfade(
+        targetState = pinned,
+        animationSpec = tween(220),
+        label = "quickTiles"
+    ) { tiles ->
+        if (tiles.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFF141414))
+                    .clickable { }
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No quick tiles pinned — tap the edit icon to add some",
+                    color = Color(0xFF9E9E9E),
+                    fontSize = 12.sp
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                tiles.chunked(4).forEach { rowTiles ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        rowTiles.forEach { tile ->
+                            QuickTile(
+                                tile = tile,
+                                active = state.isActive(tile),
+                                onClick = { controller.onTileClick(tile) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(4 - rowTiles.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -417,27 +495,59 @@ private fun QuickTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val activeBackground = MaterialTheme.colorScheme.primary
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "quickTilePress"
+    )
+    val background by animateColorAsState(
+        targetValue = if (active) MaterialTheme.colorScheme.primary else Color(0xFF1C1C1C),
+        animationSpec = tween(220),
+        label = "quickTileBackground"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (active) MaterialTheme.colorScheme.onPrimary else Color(0xFFD0D0D0),
+        animationSpec = tween(220),
+        label = "quickTileIcon"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (active) MaterialTheme.colorScheme.onPrimary else Color(0xFFB0B0B0),
+        animationSpec = tween(220),
+        label = "quickTileLabel"
+    )
     Column(
         modifier = modifier
             .height(72.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .clip(RoundedCornerShape(20.dp))
-            .background(if (active) activeBackground else Color(0xFF1C1C1C))
-            .clickable(onClick = onClick)
+            .background(background)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Icon(
             painter = painterResource(tile.iconRes),
             contentDescription = tile.label,
-            tint = if (active) MaterialTheme.colorScheme.onPrimary else Color(0xFFD0D0D0),
+            tint = iconTint,
             modifier = Modifier.size(23.dp)
         )
         Text(
             text = tile.label,
             fontSize = 11.sp,
             lineHeight = 13.sp,
-            color = if (active) MaterialTheme.colorScheme.onPrimary else Color(0xFFB0B0B0),
+            color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -471,6 +581,17 @@ private fun TileEditor(
             val isPinned = index >= 0
             val canMoveUp = isPinned && index > 0
             val canMoveDown = isPinned && index < pinned.lastIndex
+            val active = state.isActive(tile)
+            val tileBackground by animateColorAsState(
+                targetValue = if (active) MaterialTheme.colorScheme.primary else Color(0xFF262626),
+                animationSpec = tween(220),
+                label = "editorTileBackground"
+            )
+            val tileTint by animateColorAsState(
+                targetValue = if (active) MaterialTheme.colorScheme.onPrimary else Color.White,
+                animationSpec = tween(220),
+                label = "editorTileTint"
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -484,16 +605,13 @@ private fun TileEditor(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            if (state.isActive(tile)) MaterialTheme.colorScheme.primary
-                            else Color(0xFF262626)
-                        ),
+                        .background(tileBackground),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         painter = painterResource(tile.iconRes),
                         contentDescription = null,
-                        tint = if (state.isActive(tile)) MaterialTheme.colorScheme.onPrimary else Color.White,
+                        tint = tileTint,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -504,7 +622,11 @@ private fun TileEditor(
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
-                    if (isPinned) {
+                    AnimatedVisibility(
+                        visible = isPinned,
+                        enter = fadeIn(tween(160)) + expandVertically(tween(180)),
+                        exit = fadeOut(tween(120)) + shrinkVertically(tween(150))
+                    ) {
                         Text(
                             text = "Position ${index + 1}",
                             color = Color(0xFF9E9E9E),
@@ -512,30 +634,36 @@ private fun TileEditor(
                         )
                     }
                 }
-                if (isPinned) {
-                    IconButton(
-                        onClick = { controller.movePinned(tile, -1) },
-                        enabled = canMoveUp,
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_qs_arrow_up),
-                            contentDescription = "Move up",
-                            tint = if (canMoveUp) Color(0xFFC8C8C8) else Color(0xFF3A3A3A),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = { controller.movePinned(tile, 1) },
-                        enabled = canMoveDown,
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_qs_arrow_down),
-                            contentDescription = "Move down",
-                            tint = if (canMoveDown) Color(0xFFC8C8C8) else Color(0xFF3A3A3A),
-                            modifier = Modifier.size(20.dp)
-                        )
+                AnimatedVisibility(
+                    visible = isPinned,
+                    enter = fadeIn(tween(160)) + expandHorizontally(tween(200)),
+                    exit = fadeOut(tween(120)) + shrinkHorizontally(tween(160))
+                ) {
+                    Row {
+                        IconButton(
+                            onClick = { controller.movePinned(tile, -1) },
+                            enabled = canMoveUp,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_qs_arrow_up),
+                                contentDescription = "Move up",
+                                tint = if (canMoveUp) Color(0xFFC8C8C8) else Color(0xFF3A3A3A),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = { controller.movePinned(tile, 1) },
+                            enabled = canMoveDown,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_qs_arrow_down),
+                                contentDescription = "Move down",
+                                tint = if (canMoveDown) Color(0xFFC8C8C8) else Color(0xFF3A3A3A),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
                 Switch(
@@ -615,7 +743,8 @@ private fun EmptyNotifications() {
 private fun NotificationCard(
     preview: NotificationPreview,
     onClick: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val appName = remember(preview.packageName, preview.appName) {
@@ -626,14 +755,32 @@ private fun NotificationCard(
             }.getOrDefault(preview.packageName)
         }
     }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.985f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "notificationPress"
+    )
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(Color(0xFF141414))
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
             .padding(12.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
