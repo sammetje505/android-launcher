@@ -306,7 +306,7 @@ private fun SetupStep(
             }
             item(key = "tip") {
                 Text(
-                    text = "Tip: swipe down from the top strip or tap the bell for quick settings and notifications. Swipe up anywhere on the home screen to search.",
+                    text = "Tip: pull down from the top bar or tap the bell for the custom notification shade and quick tiles. Swipe up anywhere on the home screen to search.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,

@@ -9,10 +9,10 @@ The UI is strictly black, white, and gray. The home screen is transparent so you
 - **Wallpaper-first home screen** — transparent background with subtle text shadows so the list stays readable on any wallpaper.
 - **Vertical alphabetical app list** — inline app rows with optional notification previews.
 - **Alphabet slider** — vertical A–Z bar on the right edge; touch and drag up/down to scrub straight to any letter.
-- **Swipe-up search** — swipe up anywhere on the home screen to open search (except on the alphabet bar). Finds apps, contacts, and web results, with auto-focus and the keyboard ready.
+- **Swipe-up search** — swipe up anywhere on the home screen to open search (except on the alphabet bar). Smooth slides/fade animation, auto-focus, and keyboard ready. Finds apps, contacts, and web results.
 - **Monochrome app icons** — colored icons are converted to high-contrast black/white/gray at load time.
 - **Music widget** — sits beside the clock widget: small album art on the top left, song title to its right with a smaller artist line underneath, and previous / play-pause / next controls along the bottom. Long titles and artist names slowly auto-scroll horizontally.
-- **Notification shade + quick settings** — swipe down from the top strip or tap the bell; pin and reorder quick tiles.
+- **Custom notification shade + quick settings** — pull down from the top bar or tap the bell to open the launcher's own notification shade; pin and reorder quick tiles. Tiles toggle directly instead of opening Settings, showing a short hint when Android blocks a restricted toggle.
 - **Customization** — home screen widgets, compact app list, pinned quick apps, grayscale accent shades, and more in Settings.
 - **First-run onboarding** — guided setup for launcher role, permissions, and notification access.
 
@@ -62,13 +62,28 @@ Note: `gradlew` downloads Gradle 8.6 on first use if it is not already present u
 
 | Permission | Purpose |
 |------------|---------|
-| `BIND_NOTIFICATION_LISTENER_SERVICE` | Read notifications for inline previews and media sessions |
+| `BIND_NOTIFICATION_LISTENER_SERVICE` | Read notifications for inline previews, media sessions, and the custom shade |
 | `FOREGROUND_SERVICE` | Media controller background service |
 | `READ_CONTACTS` | Contact search integration |
 | `CALL_PHONE` | Direct dial from search results |
 | `POST_NOTIFICATIONS` | Android 13+ notification permission |
-| `WRITE_SETTINGS` / `WRITE_SECURE_SETTINGS` | Quick settings tiles (if granted) |
+| `WRITE_SETTINGS` | Persist brightness and toggle auto-rotate directly |
+| `WRITE_SECURE_SETTINGS` | Optional (ADB grant): direct airplane mode, mobile data, battery saver, location, and best-effort Wi-Fi/Bluetooth toggles |
 | `QUERY_ALL_PACKAGES` | List installed apps in the launcher |
+
+### Optional ADB permission for direct quick tiles
+
+Android restricts several system toggles to privileged apps. Grant the optional permission once to let the launcher attempt them directly (restart the app afterward):
+
+```bash
+adb shell pm grant com.minimalist.launcher android.permission.WRITE_SECURE_SETTINGS
+```
+
+Also grant **Do Not Disturb access** and **Modify system settings** in Settings → Permissions for DND/sound and auto-rotate/brightness toggles. Quick tiles never open Settings automatically on tap; if a toggle is blocked by the OS or OEM, they show a short hint instead. Some OEM builds (including several One UI versions) still restrict Wi-Fi, Bluetooth, airplane mode, or mobile data even with `WRITE_SECURE_SETTINGS`.
+
+### Notification shade note
+
+Samsung's system-wide One UI notification shade and status-bar pull-down gesture are controlled by SystemUI and cannot be replaced globally by a normal third-party APK. Inside Minimalist Launcher, the custom shade replaces the system shade: pull down from the top bar or tap the bell to view notifications, dismiss/clear them, and use quick tiles. Replacing the system-wide shade everywhere would require a privileged/system app or custom ROM.
 
 ## Project structure
 

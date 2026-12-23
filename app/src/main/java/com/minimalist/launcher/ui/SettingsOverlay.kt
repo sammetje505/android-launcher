@@ -1,8 +1,14 @@
 package com.minimalist.launcher.ui
 
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.minimalist.launcher.R
 import com.minimalist.launcher.data.AppInfo
 import com.minimalist.launcher.settings.LauncherSettingsRepository
@@ -66,6 +73,12 @@ fun SettingsOverlay(
     val settingsRepo = viewModel.settingsRepository
     val settings by settingsRepo.settings.collectAsState()
     val quickAppChoices = remember(apps) { apps.distinctBy { it.packageName } }
+    val writeSecureGranted = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.WRITE_SECURE_SETTINGS
+    ) == PackageManager.PERMISSION_GRANTED
+    val adbGrantCommand =
+        "adb shell pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS"
 
     Column(
         modifier = Modifier
@@ -221,7 +234,7 @@ fun SettingsOverlay(
             item(key = "shade_header") { SettingsSection("Notification shade & quick tiles") }
             item(key = "shade_hint") {
                 Text(
-                    text = "Swipe down from the top strip on the home screen, or tap the bell icon, to open the notification shade. Use the edit button inside the shade to pin and reorder quick tiles.",
+                    text = "Pull down from the top bar or tap the bell to open the custom notification shade. Use the edit icon inside the shade to pin and reorder quick tiles. Tiles toggle directly where Android allows and show a hint instead of opening Settings when blocked. Samsung's system-wide One UI shade can only be replaced by a privileged/system app, so this custom shade handles notifications inside the launcher.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
@@ -243,6 +256,21 @@ fun SettingsOverlay(
                     }
                 )
             }
+            item(key = "dnd_access") {
+                SettingsActionRow(
+                    title = "Do Not Disturb access",
+                    subtitle = "Required to toggle Do Not Disturb and silent sound directly",
+                    buttonLabel = "Open",
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    }
+                )
+            }
             item(key = "write_settings") {
                 SettingsActionRow(
                     title = "Modify system settings",
@@ -256,6 +284,31 @@ fun SettingsOverlay(
                                     Uri.parse("package:${context.packageName}")
                                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
+                        }
+                    }
+                )
+            }
+            item(key = "secure_settings") {
+                SettingsActionRow(
+                    title = if (writeSecureGranted) {
+                        "Direct system toggles (granted)"
+                    } else {
+                        "Direct system toggles"
+                    },
+                    subtitle = if (writeSecureGranted) {
+                        "WRITE_SECURE_SETTINGS is granted. Airplane mode, mobile data, battery saver and location toggle directly; Wi-Fi and Bluetooth still depend on the device's restrictions."
+                    } else {
+                        "Grant WRITE_SECURE_SETTINGS once via ADB for airplane mode, mobile data, battery saver and location (restart the app after granting):\n$adbGrantCommand"
+                    },
+                    buttonLabel = "Copy",
+                    onClick = {
+                        runCatching {
+                            val clipboard =
+                                context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            clipboard?.setPrimaryClip(
+                                ClipData.newPlainText("ADB grant command", adbGrantCommand)
+                            )
+                            Toast.makeText(context, "ADB command copied", Toast.LENGTH_SHORT).show()
                         }
                     }
                 )

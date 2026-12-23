@@ -5,8 +5,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -98,6 +103,7 @@ fun MainScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val settings by viewModel.settingsRepository.settings.collectAsState()
     val apps by observeLiveData(viewModel.apps, emptyList())
     val notifications by observeLiveData(viewModel.notifications, emptyMap())
@@ -149,6 +155,7 @@ fun MainScreen(
             showSettings -> showSettings = false
             shadeOpen -> closeShade()
             showSearch -> {
+                keyboard?.hide()
                 showSearch = false
                 searchQuery = ""
             }
@@ -159,8 +166,10 @@ fun MainScreen(
         modifier = modifier.fillMaxSize()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            TopPullStrip(
-                onDrag = { dragAmount ->
+            TopBar(
+                onShadeClick = { openShade() },
+                onSettingsClick = { showSettings = true },
+                onShadeDrag = { dragAmount ->
                     if (!shadeOpen) {
                         scope.launch {
                             shadeProgress.snapTo(
@@ -169,24 +178,18 @@ fun MainScreen(
                         }
                     }
                 },
-                onRelease = {
+                onShadeRelease = {
                     if (shadeProgress.value > 0.22f) {
-                        shadeOpen = true
-                        scope.launch { shadeProgress.animateTo(1f, tween(180)) }
+                        openShade()
                     } else {
                         scope.launch { shadeProgress.animateTo(0f, tween(150)) }
                     }
                 },
-                onCancel = {
+                onShadeCancel = {
                     if (!shadeOpen) {
                         scope.launch { shadeProgress.animateTo(0f, tween(150)) }
                     }
                 }
-            )
-
-            TopBar(
-                onShadeClick = { openShade() },
-                onSettingsClick = { showSettings = true }
             )
 
             HomeContent(
@@ -204,7 +207,11 @@ fun MainScreen(
             )
         }
 
-        if (showSearch) {
+        AnimatedVisibility(
+            visible = showSearch,
+            enter = fadeIn(tween(220)),
+            exit = fadeOut(tween(160))
+        ) {
             SearchOverlay(
                 query = searchQuery,
                 results = viewModel.performSearch(searchQuery),
@@ -213,11 +220,13 @@ fun MainScreen(
                     viewModel.onSearchQueryChange(it)
                 },
                 onResultClick = { result ->
+                    keyboard?.hide()
                     handleSearchResult(context, result)
                     showSearch = false
                     searchQuery = ""
                 },
                 onDismiss = {
+                    keyboard?.hide()
                     showSearch = false
                     searchQuery = ""
                 }
@@ -251,65 +260,60 @@ fun MainScreen(
 }
 
 @Composable
-private fun TopPullStrip(
-    onDrag: (Float) -> Unit,
-    onRelease: () -> Unit,
-    onCancel: () -> Unit
+fun TopBar(
+    onShadeClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    onShadeDrag: (Float) -> Unit = {},
+    onShadeRelease: () -> Unit = {},
+    onShadeCancel: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(20.dp)
+            .height(48.dp)
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onVerticalDrag = { change, dragAmount ->
                         change.consume()
-                        onDrag(dragAmount)
+                        onShadeDrag(dragAmount)
                     },
-                    onDragEnd = { onRelease() },
-                    onDragCancel = { onCancel() }
+                    onDragEnd = { onShadeRelease() },
+                    onDragCancel = { onShadeCancel() }
                 )
-            },
-        contentAlignment = Alignment.Center
+            }
     ) {
         Box(
             modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 5.dp)
                 .width(34.dp)
                 .height(4.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(Color(0x88A0A0A0))
+                .background(Color(0x66A0A0A0))
         )
-    }
-}
-
-@Composable
-fun TopBar(
-    onShadeClick: () -> Unit,
-    onSettingsClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(modifier = Modifier.weight(1f))
-        IconButton(onClick = onShadeClick) {
-            Icon(
-                painter = painterResource(R.drawable.ic_qs_bell),
-                contentDescription = "Open notification shade",
-                tint = Color(0xFFF2F2F2),
-                modifier = Modifier.size(21.dp)
-            )
-        }
-        IconButton(onClick = onSettingsClick) {
-            Icon(
-                painter = painterResource(R.drawable.ic_settings),
-                contentDescription = "Settings",
-                tint = Color(0xFFF2F2F2),
-                modifier = Modifier.size(20.dp)
-            )
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End
+        ) {
+            IconButton(onClick = onShadeClick) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_qs_bell),
+                    contentDescription = "Open notification shade",
+                    tint = Color(0xFFF2F2F2),
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+            IconButton(onClick = onSettingsClick) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_settings),
+                    contentDescription = "Settings",
+                    tint = Color(0xFFF2F2F2),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }
@@ -674,11 +678,26 @@ fun SearchOverlay(
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    var entered by remember { mutableStateOf(false) }
+    val enterProgress by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "searchEnter"
+    )
+    val density = LocalDensity.current
+    val enterOffset = with(density) { 26.dp.toPx() }
 
     LaunchedEffect(Unit) {
-        delay(120)
+        entered = true
+        delay(190)
         runCatching { focusRequester.requestFocus() }
         keyboard?.show()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { keyboard?.hide() }
+        }
     }
 
     Box(
@@ -689,13 +708,20 @@ fun SearchOverlay(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    alpha = enterProgress
+                    translationY = (1f - enterProgress) * enterOffset
+                }
         ) {
             Spacer(modifier = Modifier.height(12.dp))
             SearchBar(
                 query = query,
                 onQueryChange = onQueryChange,
                 focusRequester = focusRequester,
-                onClose = onDismiss
+                onClose = {
+                    keyboard?.hide()
+                    onDismiss()
+                }
             )
             HorizontalDivider(
                 color = Color(0xFF2A2A2A),
